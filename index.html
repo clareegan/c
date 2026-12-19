@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mail</title>
+<meta name="claude:search" content="An extremely minimal personal email app for several addresses, each marked with a small colour dot. You read, reply, archive, delete with undo, search and write mail, mostly from the keyboard, and can show a real Outlook inbox, with forwarded iCloud mail, a custom-domain address and each Gmail account marked by its own dot. Mostly empty white space and black type, like a stripped-back Hey or Superhuman.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0d0d);--ink:light-dark(#111,#eaeaea);--mute:light-dark(#a3a3a3,#666);--hov:light-dark(#f7f7f7,#151515)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Inter Tight",system-ui,sans-serif;overflow:hidden}
+button,input,textarea,select{font:inherit;color:inherit;background:none;border:0;outline:none}
+button{cursor:pointer;padding:0;min-height:44px}
+:focus-visible{outline:1.5px solid var(--ink);outline-offset:2px;border-radius:6px}
+.app{height:100%;display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr)}
+aside{display:flex;flex-direction:column;height:100%;padding:28px 0 0}
+.top{display:flex;align-items:center;gap:16px;padding:0 28px}
+#q{flex:1;height:44px;font-size:16px}
+#q::placeholder,textarea::placeholder,input::placeholder{color:var(--mute)}
+.plus{font-size:26px;font-weight:400;width:44px;line-height:1}
+.sub{display:flex;align-items:center;gap:20px;padding:4px 28px 16px;font-size:15px}
+.sub button{color:var(--mute)}
+.sub button.on{color:var(--ink)}
+.sub .sp{flex:1}
+.dots{display:flex}
+.dots button{width:26px;display:grid;place-items:center}
+.dot{display:block;width:7px;height:7px;border-radius:50%;flex:none}
+.dots button:not(.on) .dot{opacity:.25}
+.dots.all button .dot{opacity:1}
+#list{flex:1;overflow-y:auto;padding:0 14px 24px}
+.row{display:grid;grid-template-columns:7px minmax(0,1fr) auto;column-gap:14px;align-items:baseline;width:100%;text-align:left;padding:13px 14px;border-radius:10px;color:var(--mute)}
+.row:hover,.row.sel{background:var(--hov)}
+.row .dot{align-self:center}
+.row .w{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.row .s{grid-column:2/4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.row .t{font-size:13px}
+.row.u{color:var(--ink)}
+.row.u .w{font-weight:500}
+.empty{color:var(--mute);padding:48px 28px;font-size:15px}
+.note{font-size:13px;color:var(--mute);padding:12px 28px 18px}
+main{height:100%;overflow-y:auto}
+.read{max-width:620px;margin:0 auto;padding:36px clamp(16px,5vw,56px) 96px}
+.bar{display:flex;gap:22px;margin-bottom:56px;font-size:15px}
+.bar button{color:var(--mute)}
+.bar button:hover{color:var(--ink)}
+.bar .back{display:none}
+.read h2{font-size:clamp(28px,4vw,38px);line-height:1.1;font-weight:500;letter-spacing:-.02em;margin:0 0 14px}
+.meta{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:14px;margin-bottom:40px;flex-wrap:wrap}
+.meta b{font-weight:500;color:var(--ink)}
+.body{white-space:pre-wrap;font-size:17px;line-height:1.7}
+#qr{display:block;width:100%;margin-top:64px;resize:none;font-size:16px;min-height:44px;padding:0}
+.go{display:flex;justify-content:flex-end;gap:22px;font-size:15px}
+.go button{color:var(--mute)}
+.go .snd{color:var(--ink);font-weight:500}
+.go .snd:disabled{opacity:.25;cursor:default}
+.go a{display:flex;align-items:center;min-height:44px;text-decoration:none;color:var(--mute)}
+.go a.snd{color:var(--ink);font-weight:500}
+[hidden]{display:none!important}
+input:focus-visible,textarea:focus-visible{outline:none}
+.mail{contain:paint;overflow:auto;background:#fff;border-radius:10px}
+.lnk{color:var(--ink)}
+.more .w{color:var(--ink)}
+.blank{height:100%;display:grid;place-items:center;color:var(--mute);font-size:15px}
+.sheet{position:fixed;inset:0;background:var(--bg);display:none;z-index:5}
+.sheet.open{display:block}
+.sheet>div{max-width:620px;margin:0 auto;padding:36px clamp(16px,5vw,56px);height:100%;display:flex;flex-direction:column}
+.sheet input,.sheet select{height:48px;font-size:16px;width:100%}
+.sheet select{appearance:none;cursor:pointer;color:var(--mute)}
+.sheet select option{color:CanvasText;background:Canvas}
+.from{display:flex;align-items:center;gap:12px}
+#subj{font-size:clamp(24px,3.4vw,32px);font-weight:500;height:64px;letter-spacing:-.02em;margin-top:12px}
+#msg{flex:1;resize:none;font-size:17px;line-height:1.7;padding:12px 0}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);font-size:14px;color:var(--mute);display:flex;align-items:center;gap:14px;opacity:0;pointer-events:none;z-index:6;background:var(--bg);padding:0 16px;border-radius:22px}
+.toast.on{opacity:1;pointer-events:auto}
+.toast button{color:var(--ink);font-weight:500}
+@media(max-width:760px){
+.app{grid-template-columns:minmax(0,1fr)}
+aside{padding-top:20px}.top,.sub,.note{padding-inline:18px}#list{padding:0 4px 24px}
+main{display:none;position:fixed;inset:0;background:var(--bg);z-index:3}
+.app.reading main{display:block}
+.bar .back{display:inline-block}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+<aside>
+<div class="top"><input id="q" type="search" placeholder="Search" aria-label="Search mail" autocomplete="off"><button class="plus" id="newBtn" aria-label="Write" title="Write (c)">+</button></div>
+<div class="sub"><span id="nav"></span><span class="sp"></span><span class="dots" id="accs"></span></div>
+<div id="list" role="list"></div>
+<div class="note" id="note">Sample mail</div>
+</aside>
+<main id="main"></main>
+</div>
+
+<form class="sheet" id="sheet" autocomplete="off"><div>
+<div class="go"><button type="button" id="discard">Discard</button><a class="lk" id="isend" href="https://www.icloud.com/mail" target="_blank" rel="noopener" hidden>iCloud Mail</a><a class="snd" id="gsend" href="https://mail.google.com/" target="_blank" rel="noopener" hidden>Open in Gmail</a><button class="snd" id="send">Send</button></div>
+<label class="from"><i class="dot" id="fdot"></i><select id="from" aria-label="From"></select></label>
+<input id="to" placeholder="To" aria-label="To">
+<input id="subj" placeholder="Subject" aria-label="Subject">
+<textarea id="msg" placeholder="Write" aria-label="Message"></textarea>
+</div></form>
+
+<div class="toast" id="toast"><span id="tmsg"></span><button id="undo">Undo</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js"></script>
+<script>
+{
+const KEY='minimail.v2',SV='Microsoft 365';
+let ACC=[{n:'Personal',e:'me@gmail.com',c:'#c9714f'},{n:'Work',e:'me@northwind.co',c:'#6f8fa6'},{n:'Studio',e:'hello@paperkite.shop',c:'#d4a23c'}];
+const now=Date.now(),H=36e5,D=24*H;
+const seed=[
+{f:'Maya Okafor',e:'maya@fieldnotes.co',s:'Saturday plans?',b:'Hey!\n\nThinking a slow morning at the flower market, then that tiny dumpling place on 9th. You in?\n\nBring a tote, I am buying too many tulips again.\n\nM',t:now-.6*H,u:1,a:0},
+{f:'Dana Whitfield',e:'dana@northwind.co',s:'Monday sync moved to 10',b:'Small change: Monday sync is now 10am so Sam can join. Same room.\n\nThanks!\nDana',t:now-1.6*H,u:1,a:1},
+{f:'Linden Library',e:'holds@lindenlib.org',s:'Your hold is ready to pick up',b:'Good news. "The Overstory" is waiting for you at the front desk.\n\nWe will keep it for 7 days.\n\nLinden Library',t:now-3*H,u:1,a:0},
+{f:'Etsy Orders',e:'orders@paperkite.shop',s:'New order: Fern print, A4',b:'You sold 1 item.\n\nFern print, A4\nShip by Dec 22.',t:now-5*H,u:1,a:2},
+{f:'Theo Marsh',e:'theo.marsh@hey.com',s:'Photos from the coast',b:'Finally sorted through them. The one of the lighthouse in the fog came out unreal.\n\nUploading the rest tonight, will send a link.\n\nT',t:now-7*H,u:0,a:0},
+{f:'Oak & Ember',e:'reservations@oakandember.com',s:'Table for 2, Friday 7:30',b:'Your reservation is confirmed.\n\nFriday, 7:30 pm\nParty of 2\n\nReply to this email if anything changes.',t:now-1.2*D,u:0,a:0},
+{f:'Sam Lee',e:'sam.lee@northwind.co',s:'Deck notes',b:'Left a few comments on slides 4 to 7. Nothing big, mostly tightening the story.\n\nSam',t:now-1.4*D,u:0,a:1},
+{f:'Priya Raman',e:'priya@raman.studio',s:'Re: Q1 lookbook',b:'Loved the new prints. Could we get the order in by the 10th? Happy to jump on a call.\n\nP',t:now-2*D,u:1,a:2},
+{f:'Grandma June',e:'june.e@mail.com',s:'The lemon cake recipe',b:'As promised, sweetheart.\n\n2 cups flour\n1 cup sugar\n3 eggs\nZest of 2 lemons\n1/2 cup butter, soft\n\nBake at 350 until golden, about 40 minutes. Glaze while warm.\n\nLove you,\nGrandma',t:now-3*D,u:0,a:0},
+{f:'Ines Duarte',e:'ines.d@protonmail.com',s:'Book club pick',b:'Voting closes Sunday. I am secretly hoping for something with a map at the front.\n\nI',t:now-8*D,u:0,a:0},
+{f:'Me',e:'',to:'theo.marsh@hey.com',s:'Re: Coast trip',b:'Counting down. I will bring the good thermos.',t:now-9*D,u:0,box:'sent',a:0}
+].map((m,i)=>({id:'m'+i,box:'inbox',...m}));
+
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
+if(!S||!Array.isArray(S.mail))S={mail:seed,box:'inbox',sel:null};
+if(S.acc==null)S.acc=-1;
+if(!S.seen)S.seen={g:[],i:[]};
+const gk=e=>{let[l,d]=String(e).toLowerCase().split('@');return l.split('+')[0].replace(/\./g,'')+'@gmail.com'};
+const PIN=['clare.egan97@gmail.com','egan.clare97@gmail.com','clare.egan687@gmail.com','ecegan.121997@gmail.com'];
+S.seen.g=[...PIN,...S.seen.g.filter((e,i,a)=>!PIN.some(p=>gk(p)===gk(e))&&a.findIndex(x=>gk(x)===gk(e))===i)];
+const note=(k,a)=>{a=String(a).toLowerCase();if(k==='g'?!S.seen.g.some(e=>gk(e)===gk(a)):!S.seen[k].includes(a))S.seen[k].push(a)};
+S.mail=S.mail.filter(m=>m.box!=='trash');
+if(!['inbox','archive','sent'].includes(S.box))S.box='inbox';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({...S,sel:live?null:S.sel}))}catch{}};
+
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ac=m=>ACC[m.a]||ACC[0];
+const dot=a=>`<i class="dot" style="background:${a.c}"></i>`;
+const BOX=[['inbox','Inbox'],['archive','Done'],['sent','Sent']];
+let q='',undoFn=null,tt;
+
+/* live Outlook */
+let mcp=null,live=false,found=null,stamp=0,err='';
+const L={inbox:null,archive:null,sent:null},more={},detail={};
+const FQ={inbox:{order:'newest',limit:25,offset:0},archive:{folderName:'Archive',limit:25,offset:0},sent:{folderName:'Sent Items',limit:25,offset:0}};
+const GML=/@(gmail|googlemail)\.com$/i;
+const ICL=/@((icloud|me|mac)\.com|([a-z0-9-]+\.)*(egan94|ecegan)\.com)$/i;
+const CLE='clare@ecegan.com';
+const norm=(j,box)=>{const cl=box!=='sent'&&(j.recipients||[]).find(r=>String(r).toLowerCase()===CLE);const ic=box!=='sent'&&!cl&&(j.recipients||[]).find(r=>ICL.test(r));const gm=box!=='sent'&&!ic&&!cl&&(j.recipients||[]).find(r=>GML.test(r));if(ic)note('i',ic);if(gm)note('g',gm);return{mid:j.internetMessageId||'',via:String(cl||ic||gm||''),id:j.id,uri:j.uri,f:j.senderName||j.sender||'Unknown',e:j.sender||'',to:(j.recipients||[]).join(', '),s:j.subject||'No subject',t:Date.parse(j.receivedDateTime||j.sentDateTime)||0,u:j.isRead===false?1:0,a:cl?2:ic?1:gm?3+S.seen.g.findIndex(e=>gk(e)===gk(gm)):0,box,web:j.webLink}};
+function parse(res,box){const out=[],ids=new Map();let next=null;for(const c of res?.content||[]){if(c.type!=='text')continue;let j;try{j=JSON.parse(c.text)}catch{continue}if(j?.id){const k=j.internetMessageId;if(k&&ids.has(k)){ids.get(k).dups.push(j.id);continue}const n=norm(j,box);n.dups=[];if(k)ids.set(k,n);out.push(n)}else if(j?.nextOffset!=null)next=j.nextOffset}return{out,next}}
+const call=(t,i)=>mcp.callTool(SV,t,i);
+
+const when=t=>{const d=new Date(t),n=new Date();if(d.toDateString()===n.toDateString())return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});return d.toLocaleDateString([],{month:'short',day:'numeric'})};
+const full=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const inAcc=m=>S.acc<0||m.a===S.acc;
+const pool=()=>live?(found||L[S.box]||[]):S.mail.filter(m=>m.box===S.box);
+const view=()=>pool().filter(inAcc).filter(m=>live&&found||!q||(m.f+m.e+m.s+(m.b||'')+(m.to||'')).toLowerCase().includes(q)).sort((a,b)=>b.t-a.t);
+const all=()=>live?[...(L.inbox||[]),...(L.archive||[]),...(L.sent||[]),...(found||[])]:S.mail;
+const cur=()=>all().find(m=>m.id===S.sel);
+const mobile=()=>matchMedia('(max-width:760px)').matches;
+
+function render(){
+  if(live)liveAcc();
+  $('nav').innerHTML=BOX.map(([k,l])=>`<button class="${S.box===k&&!found?'on':''}" data-b="${k}">${l}</button>`).join(' &nbsp; ');
+  $('accs').className='dots'+(S.acc<0?' all':'');
+  $('accs').innerHTML=ACC.map((a,i)=>`<button class="${S.acc===i?'on':''}" data-acc="${i}" aria-label="${esc(a.e)}" title="${esc(a.e)}">${dot(a)}</button>`).join('');
+  const v=view(),loading=live&&!found&&!L[S.box];
+  $('list').innerHTML=loading?`<div class="empty">${err||'Loading'}</div>`:v.length?v.map(m=>`<button class="row ${m.u?'u':''} ${m.id===S.sel?'sel':''}" data-id="${esc(m.id)}" role="listitem">${dot(ac(m))}<span class="w">${esc(m.box==='sent'?m.to:m.f)}</span><span class="t">${when(m.t)}</span><span></span><span class="s">${esc(m.s)}</span></button>`).join('')+(live&&!found&&more[S.box]!=null?'<button class="row more" data-more="1"><span></span><span class="w">More</span></button>':''):`<div class="empty">${q?'Nothing.':'Nothing here.'}</div>`;
+  $('note').textContent=live?(err||(stamp?'Outlook · '+when(stamp):'Outlook')):'Sample mail';
+  const m=cur();
+  $('app').classList.toggle('reading',!!m);
+  if(!m){const n=view().filter(x=>x.u&&x.box==='inbox').length;$('main').innerHTML=`<div class="blank">${S.box==='inbox'?(n||'Nothing')+' new':''}</div>`}
+  else{const sent=m.box==='sent',d=live?detail[m.id]:null,qk=live?(m.a>=3?'g':m.a===1||m.a===2?'i':'o'):'o';
+  $('main').innerHTML=`<div class="read"><div class="bar"><button class="back" data-a="back">Back</button>${sent?'':'<button data-a="reply">Reply</button>'}${sent?'':`<button data-a="${m.box==='archive'?'inbox':'archive'}">${m.box==='archive'?'Inbox':'Done'}</button>`}<button data-a="trash">Delete</button></div>
+<h2>${esc(m.s)}</h2>
+<div class="meta">${dot(ac(m))}<b>${esc(sent?m.to:m.f)}</b><span>${full(m.t)}</span></div>
+${live?`<div id="mb">${d?'':'<div class="blank">Opening</div>'}</div>`:`<div class="body">${esc(m.b)}</div>`}
+${sent?'':`<textarea id="qr" placeholder="${qk!=='o'?'Reply in Gmail':'Reply'}" aria-label="Reply"></textarea><div class="go">${qk!=='o'?'<a class="snd" id="qg" href="https://mail.google.com/" target="_blank" rel="noopener">Open in Gmail</a>':qk==='i'?'<a class="lk" href="https://www.icloud.com/mail" target="_blank" rel="noopener">iCloud Mail</a><button class="snd" id="qcopy" disabled>Copy</button>':'<button class="snd" id="qsend" disabled>Send</button>'}</div>`}</div>`;
+  if(live&&d)paint(d,m)}
+  save();
+}
+
+function paint(d,m){
+  const box=$('mb');if(!box)return;
+  if(d.err){box.innerHTML=`<p class="body">${esc(d.err)}</p>`+(m.web&&/^https:\/\//.test(m.web)?`<p><a class="lnk" href="${esc(m.web)}" target="_blank" rel="noopener">Open in Outlook</a></p>`:'');return}
+  const html=d.body?.contentType==='html'?d.body.content:null;
+  if(html&&window.DOMPurify){box.innerHTML='<div class="mail"><div id="mh"></div></div>';const sh=$('mh').attachShadow({mode:'open'});const dom=DOMPurify.sanitize(html,{WHOLE_DOCUMENT:true,RETURN_DOM:true,FORBID_TAGS:['form','input','button','select','textarea','option']});const st=document.createElement('style');st.textContent=':host{display:block;color:#000;background:#fff}a{color:#000}img{max-width:100%;height:auto}';sh.append(st,dom)}
+  else{const txt=html?new DOMParser().parseFromString(html,'text/html').body.textContent:(d.body?.content||d.bodyPreview||'');box.innerHTML=`<div class="body">${esc(txt.replace(/\n{3,}/g,'\n\n').trim())}</div>`}
+}
+
+function toast(msg,fn){$('tmsg').textContent=msg;undoFn=fn;$('undo').style.display=fn?'':'none';$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),4000)}
+async function open(id){const m=all().find(x=>x.id===id);if(!m)return;S.sel=id;const wasU=m.u;m.u=0;render();$('main').scrollTop=0;
+  if(!live)return;
+  if(!detail[id]){try{const r=await call('read_resource',{uri:m.uri});let p=r.payload;if(typeof p==='string'){try{p=JSON.parse(p)}catch{}}detail[id]=p&&typeof p==='object'?p:{err:'Could not open this email here.'}}catch(e){detail[id]={err:'Could not open this email here.'}}if(S.sel===id)paint(detail[id],m)}
+  if(wasU)call('outlook_modify_labels',{messageId:id,readState:'read'}).catch(()=>{});
+}
+function step(d){const v=view();if(!v.length)return;let i=v.findIndex(m=>m.id===S.sel);i=i<0?0:Math.max(0,Math.min(v.length-1,i+d));open(v[i].id);document.querySelector('.row.sel')?.scrollIntoView({block:'nearest'})}
+function next(m){const v=view(),i=v.findIndex(x=>x.id===m.id),n=v[i+1]||v[i-1];S.sel=n&&!mobile()?n.id:null;if(S.sel)n.u=0}
+const drop=m=>{for(const k in L)if(L[k])L[k]=L[k].filter(x=>x.id!==m.id);if(found)found=found.filter(x=>x.id!==m.id)};
+const refresh=()=>mcp?.invalidate(SV,'outlook_email_search').catch(()=>{});
+async function act(a){const m=cur();if(!m)return;
+  if(a==='back'){S.sel=null;render();return}
+  if(a==='reply'){$('qr')?.focus();return}
+  if(!live){
+    if(a==='archive'||a==='inbox'){const from=m.box;next(m);m.box=a;render();toast(a==='archive'?'Done':'Back in inbox',()=>{m.box=from;S.sel=m.id;render()})}
+    else if(a==='trash'){const i=S.mail.indexOf(m);next(m);S.mail.splice(i,1);render();toast('Deleted',()=>{S.mail.splice(i,0,m);S.sel=m.id;render()})}
+    return}
+  next(m);drop(m);render();
+  try{
+    if(a==='archive'||a==='inbox'){for(const id of [m.id,...(m.dups||[])])await call('outlook_modify_labels',{messageId:id,moveToFolderId:a});toast(a==='archive'?'Done':'Back in inbox')}
+    else if(a==='trash'){let cid=detail[m.id]?.conversationId;if(!cid){const r=await call('read_resource',{uri:m.uri});cid=r.payload?.conversationId}await call('outlook_trash_thread',{conversationId:cid});toast('Deleted',async()=>{try{await call('outlook_untrash_thread',{conversationId:cid});toast('Back in inbox');refresh()}catch{toast('Could not undo')}})}
+  }catch(e){toast(e?.code==='consent_required'||e?.code==='not_granted'?'Outlook needs permission':'Outlook said no. Try again')}
+  refresh();
+}
+const okMail=s=>/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(s);
+async function send(to,s,b,a){
+  if(!live){const m={id:'m'+Date.now(),f:'Me',e:'',to,s:s||'No subject',b,t:Date.now(),u:0,box:'sent',a:a|0};S.mail.push(m);render();toast('Saved to Sent, not delivered',()=>{S.mail=S.mail.filter(x=>x!==m);render()});return true}
+  const list=to.split(/[,;\s]+/).filter(Boolean);
+  if(!list.length||!list.every(okMail)){toast('Check the address');return false}
+  toast('Sending');
+  try{await call('outlook_send_mail',{to:list,subject:s||'No subject',body:b,bodyType:'text'});toast('Sent');refresh();return true}
+  catch(e){toast('Not sent. Try again');return false}
+}
+const re=s=>/^re:/i.test(s)?s:'Re: '+s;
+
+const GP=['#d4a23c','#9b7a9e','#c9a27e','#8aa58c','#a3a35e','#8c6a4f','#b39b8a','#7d8f6e'];
+const OUT={n:'Outlook',e:'Outlook',c:'#c9714f'},ICA={n:'iCloud',e:'iCloud and its aliases',c:'#6f8fa6'};
+const gc=i=>GP[i%GP.length];
+const ECA={n:'ecegan',e:'clare@ecegan.com',c:'#5f9e9a'};
+function liveAcc(){ACC=[OUT,ICA,ECA,...(S.seen.g.length?S.seen.g.map((e,i)=>({n:'Gmail',e,c:gc(i)})):[{n:'Gmail',e:'Gmail',c:gc(0)}])]}
+let FR=[];
+const froms=()=>live?[{k:'o',e:ACC[0].e,c:ACC[0].c},...S.seen.g.map((e,i)=>({k:'g',e,c:gc(i)})),{k:'g',e:'',l:S.seen.g.length?'Another Gmail':'Gmail',c:S.seen.g.length?'var(--mute)':gc(0)},...S.seen.i.filter(e=>e!=='clare@ecegan.com').map(e=>({k:'i',e,c:ACC[1].c})),{k:'i',e:'clare@ecegan.com',c:'#5f9e9a'},{k:'i',e:'',l:S.seen.i.length?'Another iCloud address':'iCloud',c:ACC[1].c}]:ACC.map(a=>({k:'o',e:a.e,c:a.c}));
+const gurl=(from,to,su,body)=>'https://mail.google.com/mail/?'+new URLSearchParams({...(from?{authuser:from}:{}),view:'cm',fs:'1',to,su,body});
+const ctext=(to,su,b)=>`To: ${to}\nSubject: ${su}\n\n${b}`;
+const copy=t=>{try{navigator.clipboard.writeText(t).then(()=>toast('Copied. Paste it into iCloud Mail'),()=>toast("Couldn't copy"))}catch{toast("Couldn't copy")}};
+const fr=()=>FR[+$('from').value]||FR[0];
+const HUB='clare.egan97@gmail.com';
+function mode(){const f=fr(),g=f.k!=='o';$('gsend').hidden=!g;$('isend').hidden=true;$('send').hidden=g;$('send').textContent='Send';if(g)$('gsend').href=gurl(f.k==='i'?HUB:f.e,$('to').value.trim(),$('subj').value.trim(),$('msg').value)}
+function setFrom(i){i=Math.max(0,Math.min(i,FR.length-1));$('from').value=i;$('fdot').style.background=FR[i].c;mode()}
+function fillFrom(){const was=fr()?.e;FR=froms();$('from').innerHTML=FR.map((f,i)=>`<option value="${i}">${esc(f.l||f.e)}</option>`).join('');const j=FR.findIndex(f=>f.e===was);if(j>=0)$('from').value=j}
+function compose(){fillFrom();const want=live?(S.acc>=3?'g':['o','i','i'][S.acc]||'o'):'o',ge=S.acc>=2?ACC[S.acc]?.e:null;setFrom(live?Math.max(0,FR.findIndex(f=>f.k===want&&(!ge||f.e===ge||ge==='Gmail'))):Math.max(0,S.acc));$('sheet').classList.add('open');$('to').focus()}
+function closeSheet(){$('sheet').classList.remove('open')}
+
+fillFrom();
+$('from').onchange=e=>setFrom(+e.target.value);
+$('sheet').addEventListener('input',mode);
+$('gsend').onclick=()=>setTimeout(()=>{closeSheet();$('sheet').reset()},300);
+$('accs').onclick=e=>{const b=e.target.closest('[data-acc]');if(!b)return;const i=+b.dataset.acc;S.acc=S.acc===i?-1:i;S.sel=null;render()};
+$('nav').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;S.box=b.dataset.b;S.sel=null;found=null;q='';$('q').value='';render()};
+$('list').onclick=async e=>{
+  if(e.target.closest('[data-more]')){const k=S.box,off=more[k];more[k]=null;render();try{const r=await call('outlook_email_search',{...FQ[k],offset:off});const p=parse(r,k);L[k]=[...L[k],...p.out.filter(x=>!L[k].some(y=>y.id===x.id||(x.mid&&y.mid===x.mid)))];more[k]=p.next}catch{toast('Could not load more')}render();return}
+  const r=e.target.closest('[data-id]');if(r)open(r.dataset.id)};
+$('main').onclick=async e=>{const b=e.target.closest('[data-a]');if(b)act(b.dataset.a);if(e.target.id==='qcopy'){const m=cur(),v=$('qr').value.trim();if(v)copy(ctext(m.e,re(m.s),v))}
+  if(e.target.id==='qg'){setTimeout(()=>{if($('qr'))$('qr').value=''},300)}
+  if(e.target.id==='qsend'){const m=cur(),v=$('qr').value.trim();if(v&&await send(m.e,re(m.s),v,live?0:m.a)&&$('qr')){$('qr').value='';$('qsend').disabled=true}}};
+$('main').oninput=e=>{if(e.target.id==='qr'){const v=e.target.value.trim(),m=cur();if($('qsend'))$('qsend').disabled=!v;if($('qcopy'))$('qcopy').disabled=!v;if($('qg')&&m)$('qg').href=gurl(m.a>=3?m.via:HUB,m.e,re(m.s),e.target.value);e.target.style.height='auto';e.target.style.height=e.target.scrollHeight+'px'}};
+$('main').addEventListener('keydown',e=>{if(e.target.id==='qr'&&e.key==='Enter'&&(e.metaKey||e.ctrlKey))$('qsend').click()});
+let qt;
+$('q').oninput=e=>{q=e.target.value.trim().toLowerCase();if(!live){render();return}
+  clearTimeout(qt);if(!q){found=null;render();return}
+  qt=setTimeout(async()=>{const mine=q;try{const r=await call('outlook_email_search',{query:e.target.value.trim(),limit:25});if(mine!==q)return;found=parse(r,'inbox').out;render()}catch{toast('Search failed')}},450)};
+$('newBtn').onclick=compose;
+$('discard').onclick=closeSheet;
+$('sheet').onsubmit=async e=>{e.preventDefault();const to=$('to').value.trim(),b=$('msg').value.trim();if(!to||!b){(to?$('msg'):$('to')).focus();return}const f=fr();if(f.k!=='o')return;if(await send(to,$('subj').value.trim(),b,+$('from').value)){closeSheet();$('sheet').reset()}};
+$('sheet').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))$('sheet').requestSubmit();if(e.key==='Escape')closeSheet()});
+$('undo').onclick=()=>{const f=undoFn;undoFn=null;$('toast').classList.remove('on');f?.()};
+
+addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+  if(e.key==='Escape'){if(typing)document.activeElement.blur();else if(S.sel){S.sel=null;render()}return}
+  if(typing)return;
+  const k={j:()=>step(1),k:()=>step(-1),ArrowDown:()=>step(1),ArrowUp:()=>step(-1),e:()=>act('archive'),'#':()=>act('trash'),r:()=>act('reply'),c:compose,'/':()=>$('q').focus()}[e.key];
+  if(k){e.preventDefault();k()}
+});
+
+addEventListener('claude:export',e=>e.detail.setRows('#list',all().map(m=>({Account:ac(m).e,Folder:m.box,From:m.f,To:m.to||'',Subject:m.s,Date:full(m.t),Message:m.b||''}))));
+
+render();
+
+(async()=>{
+  mcp=await window.claude?.use?.('mcp')??null;
+  if(!mcp)return;
+  live=true;S.sel=null;q='';$('q').value='';liveAcc();S.acc=-1;fillFrom();render();
+  call('get_me').then(r=>{const p=r.payload;const e=p?.mail||p?.userPrincipalName;if(e){OUT.e=String(e);fillFrom();render()}}).catch(()=>{});
+  for(const k in FQ)mcp.watchTool(SV,'outlook_email_search',FQ[k],ev=>{
+    if(ev.type==='data'){const p=parse(ev.result,k);const keep=L[k]?.length>25?L[k].slice(25):[];L[k]=[...p.out,...keep.filter(x=>!p.out.some(y=>y.id===x.id||(x.mid&&y.mid===x.mid)))];if(more[k]===undefined||!keep.length)more[k]=p.next;stamp=ev.result.cache?.storedAt||Date.now();err='';render()}
+    else{const c=ev.error?.code;if(['not_granted','consent_required','needs_reauth','server_not_connected'].includes(c)){L[k]=null;err=c==='needs_reauth'?'Sign in to Outlook again in Claude':c==='server_not_connected'?'Connect Outlook in Claude':'Allow Outlook to show your mail'}else if(!L[k])err='Could not reach Outlook';render()}
+  },{refetchInterval:120000});
+})();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#to,#subj,#msg').forEach(e=>{was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
