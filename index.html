@@ -16,8 +16,8 @@ body{background:var(--bg);color:var(--ink);font:16px/1.55 "Inter Tight",system-u
 button,input,textarea,select{font:inherit;color:inherit;background:none;border:0;outline:none}
 button{cursor:pointer;padding:0;min-height:44px}
 :focus-visible{outline:1.5px solid var(--ink);outline-offset:2px;border-radius:6px}
-.app{height:100%;display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr)}
-aside{display:flex;flex-direction:column;height:100%;padding:28px 0 0}
+.app{height:100%;height:100dvh;display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+aside{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;padding:28px 0 0}
 .top{display:flex;align-items:center;gap:16px;padding:0 28px}
 #q{flex:1;height:44px;font-size:16px}
 #q::placeholder,textarea::placeholder,input::placeholder{color:var(--mute)}
@@ -31,7 +31,7 @@ aside{display:flex;flex-direction:column;height:100%;padding:28px 0 0}
 .dot{display:block;width:7px;height:7px;border-radius:50%;flex:none}
 .dots button:not(.on) .dot{opacity:.25}
 .dots.all button .dot{opacity:1}
-#list{flex:1;overflow-y:auto;padding:0 14px 24px}
+#list{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 14px 24px}
 .row{display:grid;grid-template-columns:7px minmax(0,1fr) auto;column-gap:14px;align-items:baseline;width:100%;text-align:left;padding:13px 14px;border-radius:10px;color:var(--mute)}
 .row:hover,.row.sel{background:var(--hov)}
 .row .dot{align-self:center}
@@ -42,7 +42,7 @@ aside{display:flex;flex-direction:column;height:100%;padding:28px 0 0}
 .row.u .w{font-weight:500}
 .empty{color:var(--mute);padding:48px 28px;font-size:15px}
 .note{font-size:13px;color:var(--mute);padding:12px 28px 18px}
-main{height:100%;overflow-y:auto}
+main{height:100%;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .read{max-width:620px;margin:0 auto;padding:36px clamp(16px,5vw,56px) 96px}
 .bar{display:flex;gap:22px;margin-bottom:56px;font-size:15px}
 .bar button{color:var(--mute)}
@@ -137,33 +137,33 @@ const PIN=['clare.egan97@gmail.com','egan.clare97@gmail.com','clare.egan687@gmai
 S.seen.g=[...PIN,...S.seen.g.filter((e,i,a)=>!PIN.some(p=>gk(p)===gk(e))&&a.findIndex(x=>gk(x)===gk(e))===i)];
 const note=(k,a)=>{a=String(a).toLowerCase();if(k==='g'?!S.seen.g.some(e=>gk(e)===gk(a)):!S.seen[k].includes(a))S.seen[k].push(a)};
 S.mail=S.mail.filter(m=>m.box!=='trash');
-if(!['inbox','archive','sent'].includes(S.box))S.box='inbox';
+if(!['inbox','archive','sent','junk'].includes(S.box))S.box='inbox';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({...S,sel:live?null:S.sel}))}catch{}};
 
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ac=m=>ACC[m.a]||ACC[0];
+const ac=m=>live?(ACC.find(a=>a.k===m.k&&a.key===m.key)||ACC.find(a=>a.k===m.k&&!a.key)||ACC[0]):(ACC[m.a]||ACC[0]);
 const dot=a=>`<i class="dot" style="background:${a.c}"></i>`;
-const BOX=[['inbox','Inbox'],['archive','Done'],['sent','Sent']];
+const BOX=[['inbox','Inbox'],['archive','Done'],['sent','Sent'],['junk','Junk']];
 let q='',undoFn=null,tt;
 
 /* live Outlook */
 let mcp=null,live=false,found=null,stamp=0,err='';
-const L={inbox:null,archive:null,sent:null},more={},detail={};
-const FQ={inbox:{order:'newest',limit:25,offset:0},archive:{folderName:'Archive',limit:25,offset:0},sent:{folderName:'Sent Items',limit:25,offset:0}};
+const L={inbox:null,archive:null,sent:null,junk:null},more={},detail={};
+const FQ={inbox:{order:'newest',limit:25,offset:0},archive:{folderName:'Archive',limit:25,offset:0},sent:{folderName:'Sent Items',limit:25,offset:0},junk:{folderName:'Junk Email',limit:25,offset:0}};
 const GML=/@(gmail|googlemail)\.com$/i;
 const ICL=/@((icloud|me|mac)\.com|([a-z0-9-]+\.)*(egan94|ecegan)\.com)$/i;
 const CLE='clare@ecegan.com';
-const norm=(j,box)=>{const cl=box!=='sent'&&(j.recipients||[]).find(r=>String(r).toLowerCase()===CLE);const ic=box!=='sent'&&!cl&&(j.recipients||[]).find(r=>ICL.test(r));const gm=box!=='sent'&&!ic&&!cl&&(j.recipients||[]).find(r=>GML.test(r));if(ic)note('i',ic);if(gm)note('g',gm);return{mid:j.internetMessageId||'',via:String(cl||ic||gm||''),id:j.id,uri:j.uri,f:j.senderName||j.sender||'Unknown',e:j.sender||'',to:(j.recipients||[]).join(', '),s:j.subject||'No subject',t:Date.parse(j.receivedDateTime||j.sentDateTime)||0,u:j.isRead===false?1:0,a:cl?2:ic?1:gm?3+S.seen.g.findIndex(e=>gk(e)===gk(gm)):0,box,web:j.webLink}};
+const norm=(j,box)=>{const cl=box!=='sent'&&(j.recipients||[]).find(r=>String(r).toLowerCase()===CLE);const ic=box!=='sent'&&!cl&&(j.recipients||[]).find(r=>ICL.test(r));const gm=box!=='sent'&&!ic&&!cl&&(j.recipients||[]).find(r=>GML.test(r));if(ic)note('i',ic);if(gm)note('g',gm);return{mid:j.internetMessageId||'',via:String(cl||ic||gm||''),id:j.id,uri:j.uri,f:j.senderName||j.sender||'Unknown',e:j.sender||'',to:(j.recipients||[]).join(', '),s:j.subject||'No subject',t:Date.parse(j.receivedDateTime||j.sentDateTime)||0,u:j.isRead===false?1:0,a:0,box,web:j.webLink,k:cl||ic?'i':gm?'g':'o',key:cl?CLE:ic?String(ic).toLowerCase():gm?gk(gm):''}};
 function parse(res,box){const out=[],ids=new Map();let next=null;for(const c of res?.content||[]){if(c.type!=='text')continue;let j;try{j=JSON.parse(c.text)}catch{continue}if(j?.id){const k=j.internetMessageId;if(k&&ids.has(k)){ids.get(k).dups.push(j.id);continue}const n=norm(j,box);n.dups=[];if(k)ids.set(k,n);out.push(n)}else if(j?.nextOffset!=null)next=j.nextOffset}return{out,next}}
 const call=(t,i)=>mcp.callTool(SV,t,i);
 
 const when=t=>{const d=new Date(t),n=new Date();if(d.toDateString()===n.toDateString())return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});return d.toLocaleDateString([],{month:'short',day:'numeric'})};
 const full=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-const inAcc=m=>S.acc<0||m.a===S.acc;
+const inAcc=m=>S.acc<0||(live?ACC[S.acc]===ac(m):m.a===S.acc);
 const pool=()=>live?(found||L[S.box]||[]):S.mail.filter(m=>m.box===S.box);
 const view=()=>pool().filter(inAcc).filter(m=>live&&found||!q||(m.f+m.e+m.s+(m.b||'')+(m.to||'')).toLowerCase().includes(q)).sort((a,b)=>b.t-a.t);
-const all=()=>live?[...(L.inbox||[]),...(L.archive||[]),...(L.sent||[]),...(found||[])]:S.mail;
+const all=()=>live?[...(L.inbox||[]),...(L.archive||[]),...(L.sent||[]),...(L.junk||[]),...(found||[])]:S.mail;
 const cur=()=>all().find(m=>m.id===S.sel);
 const mobile=()=>matchMedia('(max-width:760px)').matches;
 
@@ -178,8 +178,8 @@ function render(){
   const m=cur();
   $('app').classList.toggle('reading',!!m);
   if(!m){const n=view().filter(x=>x.u&&x.box==='inbox').length;$('main').innerHTML=`<div class="blank">${S.box==='inbox'?(n||'Nothing')+' new':''}</div>`}
-  else{const sent=m.box==='sent',d=live?detail[m.id]:null,qk=live?(m.a>=3?'g':m.a===1||m.a===2?'i':'o'):'o';
-  $('main').innerHTML=`<div class="read"><div class="bar"><button class="back" data-a="back">Back</button>${sent?'':'<button data-a="reply">Reply</button>'}${sent?'':`<button data-a="${m.box==='archive'?'inbox':'archive'}">${m.box==='archive'?'Inbox':'Done'}</button>`}<button data-a="trash">Delete</button></div>
+  else{const sent=m.box==='sent',d=live?detail[m.id]:null,qk=live?m.k:'o';
+  $('main').innerHTML=`<div class="read"><div class="bar"><button class="back" data-a="back">Back</button>${sent?'':'<button data-a="reply">Reply</button>'}${sent?'':m.box==='junk'?'<button data-a="inbox">Not junk</button>':`<button data-a="${m.box==='archive'?'inbox':'archive'}">${m.box==='archive'?'Inbox':'Done'}</button><button data-a="junk">Junk</button>`}<button data-a="trash">Delete</button></div>
 <h2>${esc(m.s)}</h2>
 <div class="meta">${dot(ac(m))}<b>${esc(sent?m.to:m.f)}</b><span>${full(m.t)}</span></div>
 ${live?`<div id="mb">${d?'':'<div class="blank">Opening</div>'}</div>`:`<div class="body">${esc(m.b)}</div>`}
@@ -206,16 +206,17 @@ function step(d){const v=view();if(!v.length)return;let i=v.findIndex(m=>m.id===
 function next(m){const v=view(),i=v.findIndex(x=>x.id===m.id),n=v[i+1]||v[i-1];S.sel=n&&!mobile()?n.id:null;if(S.sel)n.u=0}
 const drop=m=>{for(const k in L)if(L[k])L[k]=L[k].filter(x=>x.id!==m.id);if(found)found=found.filter(x=>x.id!==m.id)};
 const refresh=()=>mcp?.invalidate(SV,'outlook_email_search').catch(()=>{});
+const TM={archive:'Done',inbox:'Back in inbox',junk:'Moved to Junk'};
 async function act(a){const m=cur();if(!m)return;
   if(a==='back'){S.sel=null;render();return}
   if(a==='reply'){$('qr')?.focus();return}
   if(!live){
-    if(a==='archive'||a==='inbox'){const from=m.box;next(m);m.box=a;render();toast(a==='archive'?'Done':'Back in inbox',()=>{m.box=from;S.sel=m.id;render()})}
+    if(a==='archive'||a==='inbox'||a==='junk'){const from=m.box;next(m);m.box=a;render();toast(TM[a],()=>{m.box=from;S.sel=m.id;render()})}
     else if(a==='trash'){const i=S.mail.indexOf(m);next(m);S.mail.splice(i,1);render();toast('Deleted',()=>{S.mail.splice(i,0,m);S.sel=m.id;render()})}
     return}
   next(m);drop(m);render();
   try{
-    if(a==='archive'||a==='inbox'){for(const id of [m.id,...(m.dups||[])])await call('outlook_modify_labels',{messageId:id,moveToFolderId:a});toast(a==='archive'?'Done':'Back in inbox')}
+    if(a==='archive'||a==='inbox'||a==='junk'){for(const id of [m.id,...(m.dups||[])])await call('outlook_modify_labels',{messageId:id,moveToFolderId:a==='junk'?'junkemail':a});toast(TM[a])}
     else if(a==='trash'){let cid=detail[m.id]?.conversationId;if(!cid){const r=await call('read_resource',{uri:m.uri});cid=r.payload?.conversationId}await call('outlook_trash_thread',{conversationId:cid});toast('Deleted',async()=>{try{await call('outlook_untrash_thread',{conversationId:cid});toast('Back in inbox');refresh()}catch{toast('Could not undo')}})}
   }catch(e){toast(e?.code==='consent_required'||e?.code==='not_granted'?'Outlook needs permission':'Outlook said no. Try again')}
   refresh();
@@ -235,9 +236,12 @@ const GP=['#d4a23c','#9b7a9e','#c9a27e','#8aa58c','#a3a35e','#8c6a4f','#b39b8a',
 const OUT={n:'Outlook',e:'Outlook',c:'#c9714f'},ICA={n:'iCloud',e:'iCloud and its aliases',c:'#6f8fa6'};
 const gc=i=>GP[i%GP.length];
 const ECA={n:'ecegan',e:'clare@ecegan.com',c:'#5f9e9a'};
-function liveAcc(){ACC=[OUT,ICA,ECA,...(S.seen.g.length?S.seen.g.map((e,i)=>({n:'Gmail',e,c:gc(i)})):[{n:'Gmail',e:'Gmail',c:gc(0)}])]}
+const IP=['#6f8fa6','#7c86b0','#4e6e7e','#9fb6c8','#8a7fa0','#5b7f73','#a0a7b8','#3f5a73'];
+const ME='clare_egan@icloud.com',IPIN=[ME,'elaine_egan@icloud.com'],als=()=>[...IPIN,...S.seen.i.filter(e=>e!==CLE&&!IPIN.includes(e))],icol=e=>{const i=als().indexOf(e);return i<0?ICA.c:IP[i%IP.length]};
+function liveAcc(){const l=als();ACC=[{...OUT,k:'o'},...(l.length?l.map(e=>({k:'i',key:e,n:'iCloud',e,c:icol(e)})):[{...ICA,k:'i'}]),{...ECA,k:'i',key:CLE},...(S.seen.g.length?S.seen.g.map((e,i)=>({k:'g',key:gk(e),n:'Gmail',e,c:gc(i)})):[{k:'g',n:'Gmail',e:'Gmail',c:gc(0)}])];if(S.acc>=0&&accId)S.acc=ACC.findIndex(a=>aid(a)===accId)}
+const aid=a=>a.k+'|'+(a.key||a.e);let accId=null;
 let FR=[];
-const froms=()=>live?[{k:'o',e:ACC[0].e,c:ACC[0].c},...S.seen.g.map((e,i)=>({k:'g',e,c:gc(i)})),{k:'g',e:'',l:S.seen.g.length?'Another Gmail':'Gmail',c:S.seen.g.length?'var(--mute)':gc(0)},...S.seen.i.filter(e=>e!=='clare@ecegan.com').map(e=>({k:'i',e,c:ACC[1].c})),{k:'i',e:'clare@ecegan.com',c:'#5f9e9a'},{k:'i',e:'',l:S.seen.i.length?'Another iCloud address':'iCloud',c:ACC[1].c}]:ACC.map(a=>({k:'o',e:a.e,c:a.c}));
+const froms=()=>live?[{k:'o',e:ACC[0].e,c:ACC[0].c},...S.seen.g.map((e,i)=>({k:'g',e,c:gc(i)})),{k:'g',e:'',l:S.seen.g.length?'Another Gmail':'Gmail',c:S.seen.g.length?'var(--mute)':gc(0)},...als().map(e=>({k:'i',e,c:icol(e)})),{k:'i',e:'clare@ecegan.com',c:'#5f9e9a'},{k:'i',e:'',l:S.seen.i.length?'Another iCloud address':'iCloud',c:ACC[1].c}]:ACC.map(a=>({k:'o',e:a.e,c:a.c}));
 const gurl=(from,to,su,body)=>'https://mail.google.com/mail/?'+new URLSearchParams({...(from?{authuser:from}:{}),view:'cm',fs:'1',to,su,body});
 const ctext=(to,su,b)=>`To: ${to}\nSubject: ${su}\n\n${b}`;
 const copy=t=>{try{navigator.clipboard.writeText(t).then(()=>toast('Copied. Paste it into iCloud Mail'),()=>toast("Couldn't copy"))}catch{toast("Couldn't copy")}};
@@ -246,22 +250,24 @@ const HUB='clare.egan97@gmail.com';
 function mode(){const f=fr(),g=f.k!=='o';$('gsend').hidden=!g;$('isend').hidden=true;$('send').hidden=g;$('send').textContent='Send';if(g)$('gsend').href=gurl(f.k==='i'?HUB:f.e,$('to').value.trim(),$('subj').value.trim(),$('msg').value)}
 function setFrom(i){i=Math.max(0,Math.min(i,FR.length-1));$('from').value=i;$('fdot').style.background=FR[i].c;mode()}
 function fillFrom(){const was=fr()?.e;FR=froms();$('from').innerHTML=FR.map((f,i)=>`<option value="${i}">${esc(f.l||f.e)}</option>`).join('');const j=FR.findIndex(f=>f.e===was);if(j>=0)$('from').value=j}
-function compose(){fillFrom();const want=live?(S.acc>=3?'g':['o','i','i'][S.acc]||'o'):'o',ge=S.acc>=2?ACC[S.acc]?.e:null;setFrom(live?Math.max(0,FR.findIndex(f=>f.k===want&&(!ge||f.e===ge||ge==='Gmail'))):Math.max(0,S.acc));$('sheet').classList.add('open');$('to').focus()}
+function compose(){fillFrom();const A=live?ACC[S.acc]:null,want=A?.k||'o',ge=A?.key?A.e:null,fi=FR.findIndex(f=>f.k===want&&(!ge||f.e===ge));setFrom(live?Math.max(0,fi<0?FR.findIndex(f=>f.k===want):fi):Math.max(0,S.acc));$('sheet').classList.add('open');$('to').focus()}
 function closeSheet(){$('sheet').classList.remove('open')}
 
 fillFrom();
 $('from').onchange=e=>setFrom(+e.target.value);
 $('sheet').addEventListener('input',mode);
 $('gsend').onclick=()=>setTimeout(()=>{closeSheet();$('sheet').reset()},300);
-$('accs').onclick=e=>{const b=e.target.closest('[data-acc]');if(!b)return;const i=+b.dataset.acc;S.acc=S.acc===i?-1:i;S.sel=null;render()};
-$('nav').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;S.box=b.dataset.b;S.sel=null;found=null;q='';$('q').value='';render()};
+async function loadMore(){const k=S.box,off=more[k];if(off==null||!L[k])return false;more[k]=null;render();try{const r=await call('outlook_email_search',{...FQ[k],offset:off});const p=parse(r,k);L[k]=[...L[k],...p.out.filter(x=>!L[k].some(y=>y.id===x.id||(x.mid&&y.mid===x.mid)))];more[k]=p.next}catch{toast('Could not load more');render();return false}render();return true}
+let filling=0;async function fill(){if(filling||!live||found||S.acc<0)return;filling=1;const k=S.box,a=S.acc;try{for(let i=0;i<8&&S.box===k&&S.acc===a&&!found&&view().length<20&&more[k]!=null;i++)if(!await loadMore())break}finally{filling=0}}
+$('accs').onclick=e=>{const b=e.target.closest('[data-acc]');if(!b)return;const i=+b.dataset.acc;S.acc=S.acc===i?-1:i;accId=live&&S.acc>=0?aid(ACC[S.acc]):null;S.sel=null;render();fill()};
+$('nav').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;S.box=b.dataset.b;S.sel=null;found=null;q='';$('q').value='';render();fill()};
 $('list').onclick=async e=>{
-  if(e.target.closest('[data-more]')){const k=S.box,off=more[k];more[k]=null;render();try{const r=await call('outlook_email_search',{...FQ[k],offset:off});const p=parse(r,k);L[k]=[...L[k],...p.out.filter(x=>!L[k].some(y=>y.id===x.id||(x.mid&&y.mid===x.mid)))];more[k]=p.next}catch{toast('Could not load more')}render();return}
+  if(e.target.closest('[data-more]')){await loadMore();return}
   const r=e.target.closest('[data-id]');if(r)open(r.dataset.id)};
 $('main').onclick=async e=>{const b=e.target.closest('[data-a]');if(b)act(b.dataset.a);if(e.target.id==='qcopy'){const m=cur(),v=$('qr').value.trim();if(v)copy(ctext(m.e,re(m.s),v))}
   if(e.target.id==='qg'){setTimeout(()=>{if($('qr'))$('qr').value=''},300)}
   if(e.target.id==='qsend'){const m=cur(),v=$('qr').value.trim();if(v&&await send(m.e,re(m.s),v,live?0:m.a)&&$('qr')){$('qr').value='';$('qsend').disabled=true}}};
-$('main').oninput=e=>{if(e.target.id==='qr'){const v=e.target.value.trim(),m=cur();if($('qsend'))$('qsend').disabled=!v;if($('qcopy'))$('qcopy').disabled=!v;if($('qg')&&m)$('qg').href=gurl(m.a>=3?m.via:HUB,m.e,re(m.s),e.target.value);e.target.style.height='auto';e.target.style.height=e.target.scrollHeight+'px'}};
+$('main').oninput=e=>{if(e.target.id==='qr'){const v=e.target.value.trim(),m=cur();if($('qsend'))$('qsend').disabled=!v;if($('qcopy'))$('qcopy').disabled=!v;if($('qg')&&m)$('qg').href=gurl(m.k==='g'?m.via:HUB,m.e,re(m.s),e.target.value);e.target.style.height='auto';e.target.style.height=e.target.scrollHeight+'px'}};
 $('main').addEventListener('keydown',e=>{if(e.target.id==='qr'&&e.key==='Enter'&&(e.metaKey||e.ctrlKey))$('qsend').click()});
 let qt;
 $('q').oninput=e=>{q=e.target.value.trim().toLowerCase();if(!live){render();return}
@@ -292,7 +298,7 @@ render();
   live=true;S.sel=null;q='';$('q').value='';liveAcc();S.acc=-1;fillFrom();render();
   call('get_me').then(r=>{const p=r.payload;const e=p?.mail||p?.userPrincipalName;if(e){OUT.e=String(e);fillFrom();render()}}).catch(()=>{});
   for(const k in FQ)mcp.watchTool(SV,'outlook_email_search',FQ[k],ev=>{
-    if(ev.type==='data'){const p=parse(ev.result,k);const keep=L[k]?.length>25?L[k].slice(25):[];L[k]=[...p.out,...keep.filter(x=>!p.out.some(y=>y.id===x.id||(x.mid&&y.mid===x.mid)))];if(more[k]===undefined||!keep.length)more[k]=p.next;stamp=ev.result.cache?.storedAt||Date.now();err='';render()}
+    if(ev.type==='data'){const p=parse(ev.result,k);const keep=L[k]?.length>25?L[k].slice(25):[];L[k]=[...p.out,...keep.filter(x=>!p.out.some(y=>y.id===x.id||(x.mid&&y.mid===x.mid)))];if(more[k]===undefined||!keep.length)more[k]=p.next;stamp=ev.result.cache?.storedAt||Date.now();err='';render();if(k===S.box)fill()}
     else{const c=ev.error?.code;if(['not_granted','consent_required','needs_reauth','server_not_connected'].includes(c)){L[k]=null;err=c==='needs_reauth'?'Sign in to Outlook again in Claude':c==='server_not_connected'?'Connect Outlook in Claude':'Allow Outlook to show your mail'}else if(!L[k])err='Could not reach Outlook';render()}
   },{refetchInterval:120000});
 })();
