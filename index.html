@@ -22,16 +22,17 @@ aside{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidde
 #q{flex:1;height:44px;font-size:16px}
 #q::placeholder,textarea::placeholder,input::placeholder{color:var(--mute)}
 .plus{font-size:26px;font-weight:400;width:44px;line-height:1}
-.sub{display:flex;align-items:center;gap:20px;padding:4px 28px 16px;font-size:15px}
+.sub{display:flex;flex-wrap:wrap;align-items:center;column-gap:20px;row-gap:2px;padding:4px 28px 16px;font-size:15px}
+#nav{white-space:nowrap}
 .sub button{color:var(--mute)}
 .sub button.on{color:var(--ink)}
 .sub .sp{flex:1}
-.dots{display:flex}
+.dots{display:flex;flex-wrap:wrap;margin-inline:-9px}
 .dots button{width:26px;display:grid;place-items:center}
 .dot{display:block;width:7px;height:7px;border-radius:50%;flex:none}
 .dots button:not(.on) .dot{opacity:.25}
 .dots.all button .dot{opacity:1}
-#list{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 14px 24px}
+#list{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 14px 24px}
 .row{display:grid;grid-template-columns:7px minmax(0,1fr) auto;column-gap:14px;align-items:baseline;width:100%;text-align:left;padding:13px 14px;border-radius:10px;color:var(--mute)}
 .row:hover,.row.sel{background:var(--hov)}
 .row .dot{align-self:center}
@@ -84,6 +85,11 @@ main{display:none;position:fixed;inset:0;background:var(--bg);z-index:3}
 .app.reading main{display:block}
 .bar .back{display:inline-block}
 }
+.row{position:relative;touch-action:pan-y}
+.row.sw{transform:translateX(var(--x));background:var(--bg)}
+.row.sw::after{content:attr(data-sw);position:absolute;top:0;bottom:0;left:100%;width:max(0px,calc(-1*var(--x)));overflow:hidden;display:grid;place-items:center;background:#8c6a4f;color:#fff;font-size:14px;font-weight:500;border-radius:10px;white-space:nowrap}
+.row.back{transition:transform .2s}
+@media(prefers-reduced-motion:reduce){.row.back{transition:none}}
 </style>
 </head>
 <body>
@@ -207,14 +213,14 @@ function next(m){const v=view(),i=v.findIndex(x=>x.id===m.id),n=v[i+1]||v[i-1];S
 const drop=m=>{for(const k in L)if(L[k])L[k]=L[k].filter(x=>x.id!==m.id);if(found)found=found.filter(x=>x.id!==m.id)};
 const refresh=()=>mcp?.invalidate(SV,'outlook_email_search').catch(()=>{});
 const TM={archive:'Done',inbox:'Back in inbox',junk:'Moved to Junk'};
-async function act(a){const m=cur();if(!m)return;
+async function act(a,m=cur()){if(!m)return;
   if(a==='back'){S.sel=null;render();return}
   if(a==='reply'){$('qr')?.focus();return}
   if(!live){
-    if(a==='archive'||a==='inbox'||a==='junk'){const from=m.box;next(m);m.box=a;render();toast(TM[a],()=>{m.box=from;S.sel=m.id;render()})}
-    else if(a==='trash'){const i=S.mail.indexOf(m);next(m);S.mail.splice(i,1);render();toast('Deleted',()=>{S.mail.splice(i,0,m);S.sel=m.id;render()})}
+    if(a==='archive'||a==='inbox'||a==='junk'){const from=m.box;if(m.id===S.sel)next(m);m.box=a;render();toast(TM[a],()=>{m.box=from;S.sel=m.id;render()})}
+    else if(a==='trash'){const i=S.mail.indexOf(m);if(m.id===S.sel)next(m);S.mail.splice(i,1);render();toast('Deleted',()=>{S.mail.splice(i,0,m);S.sel=m.id;render()})}
     return}
-  next(m);drop(m);render();
+  if(m.id===S.sel)next(m);drop(m);render();
   try{
     if(a==='archive'||a==='inbox'||a==='junk'){for(const id of [m.id,...(m.dups||[])])await call('outlook_modify_labels',{messageId:id,moveToFolderId:a==='junk'?'junkemail':a});toast(TM[a])}
     else if(a==='trash'){let cid=detail[m.id]?.conversationId;if(!cid){const r=await call('read_resource',{uri:m.uri});cid=r.payload?.conversationId}await call('outlook_trash_thread',{conversationId:cid});toast('Deleted',async()=>{try{await call('outlook_untrash_thread',{conversationId:cid});toast('Back in inbox');refresh()}catch{toast('Could not undo')}})}
@@ -261,6 +267,14 @@ async function loadMore(){const k=S.box,off=more[k];if(off==null||!L[k])return f
 let filling=0;async function fill(){if(filling||!live||found||S.acc<0)return;filling=1;const k=S.box,a=S.acc;try{for(let i=0;i<8&&S.box===k&&S.acc===a&&!found&&view().length<20&&more[k]!=null;i++)if(!await loadMore())break}finally{filling=0}}
 $('accs').onclick=e=>{const b=e.target.closest('[data-acc]');if(!b)return;const i=+b.dataset.acc;S.acc=S.acc===i?-1:i;accId=live&&S.acc>=0?aid(ACC[S.acc]):null;S.sel=null;render();fill()};
 $('nav').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;S.box=b.dataset.b;S.sel=null;found=null;q='';$('q').value='';render();fill()};
+{let sw=null,ate=0;const L2=$('list');
+L2.addEventListener('pointerdown',e=>{const r=e.target.closest('.row[data-id]');if(!r||S.box==='sent'||e.pointerType==='mouse'&&e.button)return;sw={r,x:e.clientX,y:e.clientY,dx:0,on:0,id:e.pointerId}});
+L2.addEventListener('pointermove',e=>{if(!sw||e.pointerId!==sw.id)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;if(!sw.on){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){sw=null;return}if(dx<-12&&Math.abs(dx)>Math.abs(dy)*1.5){sw.on=1;sw.r.dataset.sw=S.box==='junk'?'Not junk':'Junk';sw.r.classList.remove('back');sw.r.classList.add('sw');try{sw.r.setPointerCapture(e.pointerId)}catch{}}else return}sw.dx=Math.min(0,dx);sw.r.style.setProperty('--x',sw.dx+'px')});
+const end=e=>{if(!sw||e.pointerId!==sw.id)return;const{r,dx,on}=sw;sw=null;if(!on)return;ate=1;setTimeout(()=>ate=0,350);const w=r.offsetWidth;r.classList.add('back');
+ if(e.type==='pointerup'&&(-dx>110||-dx>w*.35)){r.style.setProperty('--x',-w+'px');const m=all().find(x=>x.id===r.dataset.id);setTimeout(()=>{if(m)act(S.box==='junk'?'inbox':'junk',m);else render()},180)}
+ else{r.style.setProperty('--x','0px');setTimeout(()=>{r.classList.remove('sw','back');delete r.dataset.sw},220)}};
+L2.addEventListener('pointerup',end);L2.addEventListener('pointercancel',end);
+L2.addEventListener('click',e=>{if(ate){e.stopPropagation();e.preventDefault()}},true)}
 $('list').onclick=async e=>{
   if(e.target.closest('[data-more]')){await loadMore();return}
   const r=e.target.closest('[data-id]');if(r)open(r.dataset.id)};
