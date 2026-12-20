@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mail</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mail">
+<meta name="theme-color" content="#ffffff">
 <meta name="claude:search" content="An extremely minimal personal email app for several addresses, each marked with a small colour dot. You read, reply, archive, delete with undo, search and write mail, mostly from the keyboard, and can show a real Outlook inbox, with forwarded iCloud mail, a custom-domain address and each Gmail account marked by its own dot. Mostly empty white space and black type, like a stripped-back Hey or Superhuman.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&display=swap">
@@ -98,7 +104,7 @@ main{display:none;position:fixed;inset:0;background:var(--bg);z-index:3}
 <div class="top"><input id="q" type="search" placeholder="Search" aria-label="Search mail" autocomplete="off"><button class="plus" id="newBtn" aria-label="Write" title="Write (c)">+</button></div>
 <div class="sub"><span id="nav"></span><span class="sp"></span><span class="dots" id="accs"></span></div>
 <div id="list" role="list"></div>
-<div class="note" id="note">Sample mail</div>
+<div class="note" id="note" onclick="const b=event.target.closest('[data-ms]');if(b&&window.msMail)b.dataset.ms==='in'?msMail.signIn():msMail.signOut()">Sample mail</div>
 </aside>
 <main id="main"></main>
 </div>
@@ -114,6 +120,53 @@ main{display:none;position:fixed;inset:0;background:var(--bg);z-index:3}
 <div class="toast" id="toast"><span id="tmsg"></span><button id="undo">Undo</button></div>
 
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js"></script>
+<script>
+/* Outside Claude: talk to Outlook directly with Microsoft sign-in. Paste the app's Application (client) ID below. */
+window.msMail=(()=>{
+const ID='',AUTH='https://login.microsoftonline.com/consumers/oauth2/v2.0/',G='https://graph.microsoft.com/v1.0',SC='openid offline_access User.Read Mail.ReadWrite Mail.Send',K='minimail.ms';
+if(window.claude||!ID||location.protocol!=='https:')return null;
+const RED=location.origin+location.pathname.replace(/index\.html$/,'');
+const ld=()=>{try{return JSON.parse(localStorage.getItem(K))||{}}catch{return{}}},sv=t=>{try{localStorage.setItem(K,JSON.stringify(t))}catch{}};
+const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const fail=c=>Object.assign(new Error(c),{code:c});
+async function tok(p){const r=await fetch(AUTH+'token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:ID,scope:SC,...p})});const j=await r.json().catch(()=>({}));if(!r.ok||!j.access_token)throw fail('needs_reauth');const t={at:j.access_token,exp:Date.now()+(j.expires_in||3600)*1000,rt:j.refresh_token||ld().rt};sv(t);return t}
+let rf=null;async function at(force){const t=ld();if(!force&&t.at&&t.exp>Date.now()+60000)return t.at;if(!t.rt)throw fail('needs_reauth');rf=rf||tok({grant_type:'refresh_token',refresh_token:t.rt}).finally(()=>rf=null);return(await rf).at}
+async function gx(path,o={},again){const r=await fetch(path.startsWith('http')?path:G+path,{...o,headers:{Authorization:'Bearer '+await at(again),...(o.body?{'Content-Type':'application/json'}:{}),...o.headers}});
+ if(r.status===401&&!again)return gx(path,o,1);if(r.status===401)throw fail('needs_reauth');if(r.status===403)throw fail('not_granted');if(!r.ok)throw fail('http_'+r.status);return r.status===202||r.status===204?{}:r.json()}
+const SEL='id,subject,from,toRecipients,ccRecipients,bccRecipients,receivedDateTime,sentDateTime,isRead,internetMessageId,webLink,conversationId';
+const FD={Archive:'archive','Sent Items':'sentitems','Junk Email':'junkemail',Inbox:'inbox'};
+const ad=l=>(l||[]).map(r=>r.emailAddress?.address).filter(Boolean);
+const item=m=>({type:'text',text:JSON.stringify({id:m.id,uri:'mail:///messages/'+m.id,subject:m.subject,sender:m.from?.emailAddress?.address||'',senderName:m.from?.emailAddress?.name||'',recipients:[...ad(m.toRecipients),...ad(m.ccRecipients),...ad(m.bccRecipients)],receivedDateTime:m.receivedDateTime,sentDateTime:m.sentDateTime,isRead:m.isRead,internetMessageId:m.internetMessageId,webLink:m.webLink,conversationId:m.conversationId})});
+const enc=encodeURIComponent,q1=s=>String(s).replace(/'/g,"''");
+const conv=async(f,cid)=>(await gx(`${f}/messages?$filter=${enc(`conversationId eq '${q1(cid)}'`)}&$select=id&$top=50`)).value||[];
+const T={
+ get_me:async()=>({payload:await gx('/me?$select=mail,userPrincipalName,displayName')}),
+ outlook_email_search:async i=>{const n=i.limit||25,off=i.offset||0;let d;
+  if(i.query&&i.query!=='*')d=await gx(`/me/messages?$search=${enc('"'+String(i.query).replace(/"/g,'')+'"')}&$top=${n}&$select=${SEL}`);
+  else d=await gx(`/me/mailFolders/${FD[i.folderName]||'inbox'}/messages?$top=${n}&$skip=${off}&$orderby=receivedDateTime%20desc&$select=${SEL}`);
+  const c=(d.value||[]).map(item);if(d['@odata.nextLink']&&!i.query)c.push({type:'text',text:JSON.stringify({nextOffset:off+n})});return{content:c}},
+ read_resource:async i=>({payload:await gx(`/me/messages/${enc(String(i.uri).split('/').pop())}?$select=body,bodyPreview,conversationId,webLink`)}),
+ outlook_modify_labels:async i=>{const id=enc(i.messageId);if(i.readState)await gx(`/me/messages/${id}`,{method:'PATCH',body:JSON.stringify({isRead:i.readState==='read'})});if(i.moveToFolderId)await gx(`/me/messages/${id}/move`,{method:'POST',body:JSON.stringify({destinationId:i.moveToFolderId})});return{content:[]}},
+ outlook_trash_thread:async i=>{for(const m of await conv('/me',i.conversationId))await gx(`/me/messages/${enc(m.id)}/move`,{method:'POST',body:JSON.stringify({destinationId:'deleteditems'})});return{content:[]}},
+ outlook_untrash_thread:async i=>{for(const m of await conv('/me/mailFolders/deleteditems',i.conversationId))await gx(`/me/messages/${enc(m.id)}/move`,{method:'POST',body:JSON.stringify({destinationId:'inbox'})});return{content:[]}},
+ outlook_send_mail:async i=>{await gx('/me/sendMail',{method:'POST',body:JSON.stringify({message:{subject:i.subject||'',body:{contentType:i.bodyType==='html'?'HTML':'Text',content:i.body||''},toRecipients:[].concat(i.to||[]).map(a=>({emailAddress:{address:a}}))},saveToSentItems:true})});return{content:[]}}
+};
+const W=new Set();
+const api={callTool:(sv,t,i)=>T[t]?T[t](i||{}):Promise.reject(fail('unknown_tool')),
+ watchTool:(sv,t,i,h,o={})=>{const w={run:async()=>{try{h({type:'data',result:await api.callTool(sv,t,i)})}catch(e){h({type:'error',error:{code:e.code||'error'}})}}};W.add(w);w.run();const iv=setInterval(w.run,o.refetchInterval||120000);return()=>{clearInterval(iv);W.delete(w)}},
+ invalidate:async()=>{for(const w of W)w.run()}};
+addEventListener('visibilitychange',()=>{if(!document.hidden)api.invalidate()});
+async function signIn(){const v=b64(crypto.getRandomValues(new Uint8Array(48))),s=b64(crypto.getRandomValues(new Uint8Array(16)));localStorage.setItem(K+'.pk',JSON.stringify({v,s}));
+ const c=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));
+ location.href=AUTH+'authorize?'+new URLSearchParams({client_id:ID,response_type:'code',redirect_uri:RED,response_mode:'query',scope:SC,code_challenge:c,code_challenge_method:'S256',state:s,prompt:'select_account'})}
+async function start(){const p=new URLSearchParams(location.search);
+ if(p.has('code')||p.has('error')){const pk=JSON.parse(localStorage.getItem(K+'.pk')||'{}');localStorage.removeItem(K+'.pk');history.replaceState(null,'',RED);
+  if(p.has('code')&&pk.s&&p.get('state')===pk.s){try{await tok({grant_type:'authorization_code',code:p.get('code'),redirect_uri:RED,code_verifier:pk.v})}catch{}}}
+ return ld().rt?api:null}
+function signOut(){localStorage.removeItem(K);location.href=RED}
+return{start,signIn,signOut};
+})();
+</script>
 <script>
 {
 const KEY='minimail.v2',SV='Microsoft 365';
@@ -180,7 +233,8 @@ function render(){
   $('accs').innerHTML=ACC.map((a,i)=>`<button class="${S.acc===i?'on':''}" data-acc="${i}" aria-label="${esc(a.e)}" title="${esc(a.e)}">${dot(a)}</button>`).join('');
   const v=view(),loading=live&&!found&&!L[S.box];
   $('list').innerHTML=loading?`<div class="empty">${err||'Loading'}</div>`:v.length?v.map(m=>`<button class="row ${m.u?'u':''} ${m.id===S.sel?'sel':''}" data-id="${esc(m.id)}" role="listitem">${dot(ac(m))}<span class="w">${esc(m.box==='sent'?m.to:m.f)}</span><span class="t">${when(m.t)}</span><span></span><span class="s">${esc(m.s)}</span></button>`).join('')+(live&&!found&&more[S.box]!=null?'<button class="row more" data-more="1"><span></span><span class="w">More</span></button>':''):`<div class="empty">${q?'Nothing.':'Nothing here.'}</div>`;
-  $('note').textContent=live?(err||(stamp?'Outlook · '+when(stamp):'Outlook')):'Sample mail';
+  if(window.msMail){$('note').innerHTML=live&&!/again|Allow|Connect/.test(err)?`${esc(err||(stamp?'Outlook · '+when(stamp):'Outlook'))} &nbsp; <button class="lk" data-ms="out">Sign out</button>`:`${live?'':'Sample mail &nbsp; '}<button class="lk" data-ms="in">Sign in to Outlook</button>`}
+  else $('note').textContent=live?(err||(stamp?'Outlook · '+when(stamp):'Outlook')):'Sample mail';
   const m=cur();
   $('app').classList.toggle('reading',!!m);
   if(!m){const n=view().filter(x=>x.u&&x.box==='inbox').length;$('main').innerHTML=`<div class="blank">${S.box==='inbox'?(n||'Nothing')+' new':''}</div>`}
@@ -308,12 +362,13 @@ render();
 
 (async()=>{
   mcp=await window.claude?.use?.('mcp')??null;
+  if(!mcp&&window.msMail)mcp=await msMail.start();
   if(!mcp)return;
   live=true;S.sel=null;q='';$('q').value='';liveAcc();S.acc=-1;fillFrom();render();
   call('get_me').then(r=>{const p=r.payload;const e=p?.mail||p?.userPrincipalName;if(e){OUT.e=String(e);fillFrom();render()}}).catch(()=>{});
   for(const k in FQ)mcp.watchTool(SV,'outlook_email_search',FQ[k],ev=>{
     if(ev.type==='data'){const p=parse(ev.result,k);const keep=L[k]?.length>25?L[k].slice(25):[];L[k]=[...p.out,...keep.filter(x=>!p.out.some(y=>y.id===x.id||(x.mid&&y.mid===x.mid)))];if(more[k]===undefined||!keep.length)more[k]=p.next;stamp=ev.result.cache?.storedAt||Date.now();err='';render();if(k===S.box)fill()}
-    else{const c=ev.error?.code;if(['not_granted','consent_required','needs_reauth','server_not_connected'].includes(c)){L[k]=null;err=c==='needs_reauth'?'Sign in to Outlook again in Claude':c==='server_not_connected'?'Connect Outlook in Claude':'Allow Outlook to show your mail'}else if(!L[k])err='Could not reach Outlook';render()}
+    else{const c=ev.error?.code;if(['not_granted','consent_required','needs_reauth','server_not_connected'].includes(c)){L[k]=null;err=c==='needs_reauth'?'Sign in to Outlook again in Claude':c==='server_not_connected'?'Connect Outlook in Claude':'Allow Outlook to show your mail';if(window.msMail)err=c==='not_granted'||c==='consent_required'?'Allow Outlook to show your mail. Sign in again':'Sign in again'}else if(!L[k])err='Could not reach Outlook';render()}
   },{refetchInterval:120000});
 })();
 }
